@@ -1,0 +1,141 @@
+// backend/prisma/schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+model School {
+  id           String        @id @default(uuid())
+  name         String
+  address      String?
+  phone        String?
+  email        String?
+  logoUrl      String?
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+
+  academicYears AcademicYear[]
+  classes       Class[]
+  departments   Department[]
+  staff         Staff[]
+  students      Student[]
+  templates     IdCardTemplate[]
+  printJobs     IdCardPrintJob[]
+}
+
+model AcademicYear {
+  id         String   @id @default(uuid())
+  schoolId   String
+  label      String   // e.g. "2025/2026"
+  isActive   Boolean  @default(false)
+  createdAt  DateTime @default(now())
+
+  school     School   @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  students   Student[]
+}
+
+model Class {
+  id       String  @id @default(uuid())
+  schoolId String
+  name     String  // e.g. "Grade 6"
+
+  school   School    @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  sections Section[]
+  students Student[]
+}
+
+model Section {
+  id      String @id @default(uuid())
+  classId String
+  name    String // e.g. "A", "B", "C"
+
+  class    Class     @relation(fields: [classId], references: [id], onDelete: Cascade)
+  students Student[]
+}
+
+model Department {
+  id          String  @id @default(uuid())
+  schoolId    String
+  name        String  // e.g. "Teaching", "Admin"
+  description String?
+
+  school School  @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  staff  Staff[]
+}
+
+model Staff {
+  id           String   @id @default(uuid())
+  schoolId     String
+  departmentId String?
+  name         String
+  email        String?
+  phone        String?
+  role         String?  // e.g. "Teacher", "Principal"
+  imageId      String?  // matches uploaded photo filename
+  photoUrl     String?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  school     School      @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  department Department? @relation(fields: [departmentId], references: [id])
+}
+
+model Student {
+  id             String   @id @default(uuid())
+  schoolId       String
+  academicYearId String?
+  classId        String?
+  sectionId      String?
+  name           String
+  rollNo         String?
+  gender         String?
+  dob            DateTime?
+  imageId        String?  // matches uploaded photo filename
+  photoUrl       String?
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  school       School        @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  academicYear AcademicYear? @relation(fields: [academicYearId], references: [id])
+  class        Class?        @relation(fields: [classId], references: [id])
+  section      Section?      @relation(fields: [sectionId], references: [id])
+}
+
+model IdCardTemplate {
+  id         String   @id @default(uuid())
+  schoolId   String
+  name       String
+  forRole    String   // "student" | "staff"
+  configJson Json     // drag-and-drop layout serialized
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  school    School           @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  printJobs IdCardPrintJob[]
+}
+
+model IdCardPrintJob {
+  id          String   @id @default(uuid())
+  schoolId    String
+  templateId  String
+  filters     Json     // { classId, sectionId, role, academicYearId }
+  status      String   @default("pending") // pending | processing | done | failed
+  outputUrl   String?
+  generatedAt DateTime @default(now())
+
+  school   School         @relation(fields: [schoolId], references: [id], onDelete: Cascade)
+  template IdCardTemplate @relation(fields: [templateId], references: [id])
+}
+
+model User {
+  id        String   @id @default(uuid())
+  email     String   @unique
+  password  String
+  role      String   @default("school_admin") // super_admin | school_admin | viewer
+  createdAt DateTime @default(now())
+}
